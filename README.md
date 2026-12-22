@@ -1,5 +1,7 @@
 # EchoPulse: inclusive pitch trainer
 
+**Demo video (3 min):** https://youtu.be/e6aANWrCATQ
+
 A browser-only singing and pitch trainer built on **one engine, three modalities**. A single real-time YIN pitch engine drives three kinds of feedback at once:
 
 | Modality | For | Output |
