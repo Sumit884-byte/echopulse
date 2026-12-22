@@ -7,3 +7,4 @@ dist/
 video/
 .claude/
 CLAUDE.md
+.vercel
