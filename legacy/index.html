@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="EchoPulse: an inclusive singing and pitch trainer. Hear it, see it, feel it. Runs entirely in your browser.">
+  <meta name="theme-color" content="#05070b">
+  <title>EchoPulse — Inclusive Pitch Trainer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#live-heading">Skip to live pitch</a>
+  <div class="mood-layer" aria-hidden="true"></div>
+
+  <!-- Live regions: status = actions, pitch = singing feedback, alert = errors -->
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-pitch" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-alert" class="sr-only" role="alert" aria-atomic="true"></div>
+
+  <header class="app-header">
+    <div class="brand">
+      <h1><span aria-hidden="true">🎙️</span> EchoPulse</h1>
+      <p class="tagline">One pitch engine, three ways in: <strong>hear it</strong>, <strong>see it</strong>, <strong>feel it</strong>.</p>
+    </div>
+
+    <fieldset class="modes">
+      <legend>Feedback mode</legend>
+      <label class="mode-card">
+        <input type="radio" name="modality" value="ear">
+        <span class="mode-icon" aria-hidden="true">👂</span>
+        <span class="mode-text"><span class="mode-title">Ear</span><span class="mode-sub">Sound cues and screen reader</span></span>
+      </label>
+      <label class="mode-card">
+        <input type="radio" name="modality" value="eye">
+        <span class="mode-icon" aria-hidden="true">👁️</span>
+        <span class="mode-text"><span class="mode-title">Eye and touch</span><span class="mode-sub">High-contrast visuals and vibration</span></span>
+      </label>
+      <label class="mode-card">
+        <input type="radio" name="modality" value="combined" checked>
+        <span class="mode-icon" aria-hidden="true">✨</span>
+        <span class="mode-text"><span class="mode-title">Ear and eye</span><span class="mode-sub">Everything on, for beginners</span></span>
+      </label>
+    </fieldset>
+  </header>
+
+  <main id="main">
+    <!-- ============ Transport ============ -->
+    <div class="toolbar" role="toolbar" aria-label="Session controls">
+      <button id="btn-mic" class="btn btn-primary" aria-keyshortcuts="Space M">
+        <span class="btn-icon" aria-hidden="true">🎤</span> <span class="btn-label">Start microphone</span> <kbd aria-hidden="true">Space</kbd>
+      </button>
+      <button id="btn-hold" class="btn" aria-pressed="false" aria-keyshortcuts="H" disabled>
+        <span class="btn-icon" aria-hidden="true">⏸</span> Hold display <kbd aria-hidden="true">H</kbd>
+      </button>
+      <button id="btn-restart" class="btn" aria-keyshortcuts="R">
+        <span class="btn-icon" aria-hidden="true">↺</span> Restart session <kbd aria-hidden="true">R</kbd>
+      </button>
+      <button id="btn-tone" class="btn" aria-pressed="false" aria-keyshortcuts="T">
+        <span class="btn-icon" aria-hidden="true">🔊</span> Reference tone <kbd aria-hidden="true">T</kbd>
+      </button>
+      <button id="btn-calibrate" class="btn" aria-keyshortcuts="C">
+        <span class="btn-icon" aria-hidden="true">🎚️</span> Calibrate noise <kbd aria-hidden="true">C</kbd>
+      </button>
+    </div>
+    <p class="hint" id="headphone-hint"><span aria-hidden="true">🎧</span> Wear headphones: otherwise the microphone hears the reference tone and cue beeps instead of your voice.</p>
+
+    <!-- ============ Live pitch ============ -->
+    <section class="panel live" aria-labelledby="live-heading">
+      <div class="panel-head">
+        <h2 id="live-heading" tabindex="-1">Live pitch</h2>
+        <span id="state-pill" class="pill">Mic off</span>
+      </div>
+
+      <div class="live-grid">
+        <div class="readout">
+          <div class="note-wrap">
+            <div id="note-big" class="note-big" aria-hidden="true">—</div>
+            <div class="note-meta" aria-hidden="true">
+              <span id="freq-text">— Hz</span>
+              <span id="cents-text">±0 ¢</span>
+            </div>
+          </div>
+          <div id="badge" class="badge badge-idle" aria-hidden="true">Sing a note</div>
+
+          <!-- Text equivalent of the visual readout, read on demand (not live) -->
+          <p id="readout-text" class="sr-only">No pitch yet.</p>
+
+          <div class="cents-meter" aria-hidden="true">
+            <div class="cm-track">
+              <div class="cm-zone"></div>
+              <div class="cm-tick" style="left:0%"></div>
+              <div class="cm-tick" style="left:25%"></div>
+              <div class="cm-tick cm-center" style="left:50%"></div>
+              <div class="cm-tick" style="left:75%"></div>
+              <div class="cm-tick" style="left:100%"></div>
+              <div id="cm-needle" class="cm-needle"></div>
+            </div>
+            <div class="cm-labels"><span>−50 ¢ flat</span><span>±10 ¢ target zone</span><span>+50 ¢ sharp</span></div>
+          </div>
+
+          <div id="target-status" class="target-status" aria-hidden="true">
+            <span class="ts-main">No target selected</span>
+            <span class="ts-sub">Pick a note on the piano below</span>
+          </div>
+        </div>
+
+        <div class="side">
+          <div class="scope-wrap">
+            <canvas id="scope" aria-hidden="true"></canvas>
+            <div id="haptic-ind" class="haptic-ind" aria-hidden="true"><span>📳</span><span id="haptic-ind-text">pulse</span></div>
+            <div id="beat-ind" class="beat-ind" aria-hidden="true"></div>
+          </div>
+
+          <div class="meters" aria-hidden="true">
+            <div class="meter-row">
+              <span class="meter-label">Level</span>
+              <div class="meter"><div id="level-fill" class="meter-fill level"></div><div id="gate-mark" class="gate-mark" title="Noise gate"></div></div>
+              <span id="level-text" class="meter-val">— dB</span>
+            </div>
+            <div class="meter-row">
+              <span class="meter-label">Confidence</span>
+              <div class="meter"><div id="conf-fill" class="meter-fill conf"></div></div>
+              <span id="conf-text" class="meter-val">—</span>
+            </div>
+            <div class="meter-row">
+              <span class="meter-label">Energy</span>
+              <div class="meter"><div id="energy-fill" class="meter-fill energy"></div></div>
+              <span id="energy-text" class="meter-val">—</span>
+            </div>
+          </div>
+
+          <dl class="stats">
+            <div><dt>Stability</dt><dd id="stat-stability">—</dd></div>
+            <div><dt>Target hits</dt><dd id="stat-hits">0</dd></div>
+            <div><dt>Streak</dt><dd id="stat-streak">0</dd></div>
+            <div><dt>Hold</dt><dd id="stat-hold">0.0 s</dd></div>
+          </dl>
+        </div>
+      </div>
+      <button id="btn-readout" class="btn btn-small" aria-keyshortcuts="S">Speak current reading <kbd aria-hidden="true">S</kbd></button>
+    </section>
+
+    <!-- ============ Session summary (shown on stop) ============ -->
+    <section id="summary" class="panel summary" aria-labelledby="summary-heading" hidden>
+      <div class="panel-head">
+        <h2 id="summary-heading" tabindex="-1">Session summary</h2>
+        <button id="btn-summary-close" class="btn btn-small">Dismiss</button>
+      </div>
+      <dl class="summary-grid">
+        <div><dt>Peak note</dt><dd id="sum-peak">—</dd></div>
+        <div><dt>Duration</dt><dd id="sum-duration">—</dd></div>
+        <div><dt>Target hits</dt><dd id="sum-hits">—</dd></div>
+        <div><dt>Best streak</dt><dd id="sum-streak">—</dd></div>
+        <div><dt>Longest hold</dt><dd id="sum-hold">—</dd></div>
+        <div><dt>Best stability</dt><dd id="sum-stability">—</dd></div>
+      </dl>
+    </section>
+
+    <!-- ============ Target + piano ============ -->
+    <section class="panel" aria-labelledby="target-heading">
+      <div class="panel-head">
+        <h2 id="target-heading">Target note</h2>
+      </div>
+      <div class="target-controls">
+        <div class="field">
+          <label for="target-select">Target</label>
+          <select id="target-select"></select>
+        </div>
+        <button id="btn-target-down" class="btn btn-small" aria-keyshortcuts="[" aria-label="Target down one semitone">− <span aria-hidden="true">semitone</span> <kbd aria-hidden="true">[</kbd></button>
+        <button id="btn-target-up" class="btn btn-small" aria-keyshortcuts="]" aria-label="Target up one semitone">+ <span aria-hidden="true">semitone</span> <kbd aria-hidden="true">]</kbd></button>
+        <button id="btn-target-play" class="btn btn-small" aria-keyshortcuts="P">Play target <kbd aria-hidden="true">P</kbd></button>
+        <button id="btn-target-here" class="btn btn-small" aria-keyshortcuts="N">Use note I'm singing <kbd aria-hidden="true">N</kbd></button>
+        <label class="check"><input type="checkbox" id="opt-any-octave" checked> Accept any octave</label>
+        <label class="check"><input type="checkbox" id="opt-click-target" checked> Clicking a key sets the target</label>
+      </div>
+
+      <p id="piano-help" class="hint">Piano, C2 to B6. Tab to it, then use the left and right arrow keys for semitones and up and down for octaves. Enter or Space plays the key.</p>
+      <div class="piano-scroll">
+        <div id="piano" class="piano" role="group" aria-label="Piano keyboard" aria-describedby="piano-help"></div>
+      </div>
+    </section>
+
+    <!-- ============ Beat + word cues ============ -->
+    <section class="panel" aria-labelledby="lyrics-heading">
+      <div class="panel-head">
+        <h2 id="lyrics-heading">Beat and word cues</h2>
+      </div>
+      <div class="lyrics-grid">
+        <div class="lyrics-controls">
+          <div class="field">
+            <label for="lyrics-input">Lyrics or syllables (separate words with spaces)</label>
+            <textarea id="lyrics-input" rows="3" spellcheck="false">Do re mi fa sol la ti do</textarea>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="bpm">Tempo (BPM)</label>
+              <input type="number" id="bpm" min="40" max="200" step="1" value="80">
+            </div>
+            <div class="field">
+              <label for="lyrics-mode">Advance words</label>
+              <select id="lyrics-mode">
+                <option value="beat">On each beat</option>
+                <option value="onset">On each sung note</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button id="btn-lyrics" class="btn" aria-pressed="false" aria-keyshortcuts="L"><span class="btn-icon" aria-hidden="true">▶</span> <span class="btn-label">Start cues</span> <kbd aria-hidden="true">L</kbd></button>
+            <button id="btn-lyrics-reset" class="btn">Back to first word</button>
+          </div>
+          <label class="check"><input type="checkbox" id="opt-announce-words"> Announce each word to the screen reader</label>
+        </div>
+
+        <div class="lyrics-stage" aria-hidden="true">
+          <div class="beat-dots"><span></span><span></span><span></span><span></span></div>
+          <div id="lyric-prev" class="lyric-prev">&nbsp;</div>
+          <div id="lyric-current" class="lyric-current">Ready</div>
+          <div id="lyric-next" class="lyric-next">&nbsp;</div>
+          <div class="lyric-progress"><div id="lyric-progress-fill"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Settings ============ -->
+    <section class="panel" aria-labelledby="settings-heading">
+      <div class="panel-head"><h2 id="settings-heading">Engine and feedback settings</h2></div>
+      <div class="settings-grid">
+        <fieldset>
+          <legend>Pitch engine</legend>
+          <div class="field">
+            <label for="a4">A4 tuning (Hz)</label>
+            <div class="range-pair">
+              <input type="range" id="a4-range" min="400" max="480" step="1" value="440" aria-label="A4 tuning slider">
+              <input type="number" id="a4" min="400" max="480" step="1" value="440">
+            </div>
+          </div>
+          <fieldset class="inline">
+            <legend>Smoothing</legend>
+            <label class="check"><input type="radio" name="smoothing" value="fast"> Fast <small>(raw)</small></label>
+            <label class="check"><input type="radio" name="smoothing" value="normal" checked> Normal <small>(3 frames)</small></label>
+            <label class="check"><input type="radio" name="smoothing" value="smooth"> Smooth <small>(8 frames)</small></label>
+          </fieldset>
+          <div class="field">
+            <label for="gate">Sensitivity: noise gate</label>
+            <div class="range-pair">
+              <input type="range" id="gate" min="-90" max="-20" step="1" value="-55" aria-describedby="gate-help">
+              <output id="gate-out" for="gate">−55 dB</output>
+            </div>
+            <small id="gate-help">Sounds quieter than this are ignored. Move it left to pick up softer singing, or right in a noisy room. Calibrate noise (C) sets it for you.</small>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Feedback channels</legend>
+          <label class="check"><input type="checkbox" id="opt-beeps"> <span>Audio guidance beeps <small>(they speed up as you get closer)</small></span></label>
+          <div class="field">
+            <label for="opt-announce">Screen reader pitch announcements</label>
+            <select id="opt-announce">
+              <option value="off">Off</option>
+              <option value="changes">When note or tuning changes</option>
+              <option value="periodic">Changes, plus a repeat every 2 seconds</option>
+            </select>
+          </div>
+          <label class="check"><input type="checkbox" id="opt-haptics"> <span>Vibration <small id="haptic-support"></small></span></label>
+          <label class="check"><input type="checkbox" id="opt-click"> Metronome click</label>
+          <label class="check"><input type="checkbox" id="opt-mood"> Mood colours follow loudness</label>
+          <label class="check"><input type="checkbox" id="opt-large"> Extra-large text</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Reference tone</legend>
+          <label class="check"><input type="radio" name="ref-source" value="target" checked> Play the target note</label>
+          <label class="check"><input type="radio" name="ref-source" value="detected"> Follow the note I'm singing</label>
+          <div class="field">
+            <label for="volume">Output volume</label>
+            <input type="range" id="volume" min="0" max="100" step="1" value="60">
+          </div>
+          <div class="field">
+            <label for="cue-volume">Cue beep volume</label>
+            <input type="range" id="cue-volume" min="0" max="100" step="1" value="35">
+          </div>
+        </fieldset>
+      </div>
+    </section>
+
+    <!-- ============ Help ============ -->
+    <section class="panel" aria-labelledby="help-heading">
+      <div class="panel-head"><h2 id="help-heading">How it works and keyboard shortcuts</h2></div>
+      <div class="help-grid">
+        <div>
+          <h3>The practice loop</h3>
+          <ol>
+            <li>Choose a target note on the piano or with <kbd>[</kbd> and <kbd>]</kbd>. Press <kbd>P</kbd> to hear it.</li>
+            <li>Press <kbd>Space</kbd> to start the microphone, then sing.</li>
+            <li>Follow any feedback that suits you:
+              <ul>
+                <li><strong>Hear:</strong> a rising chirp means sing higher, a falling chirp means sing lower, and a steady ding means you're on target. The beeps speed up as you get closer.</li>
+                <li><strong>See:</strong> a big note name, a tuning badge, the needle in the green zone, and <span aria-hidden="true">🎯</span> HIT!</li>
+                <li><strong>Feel:</strong> pulses come faster as you get closer. A long triple buzz means you hit the note and held it.</li>
+              </ul>
+            </li>
+            <li>Press <kbd>Space</kbd> again to stop and see your session summary.</li>
+          </ol>
+          <p class="hint">If you use a screen reader in browse mode (NVDA, JAWS), switch to focus or forms mode first so the single-letter shortcuts reach the app. Space activates a focused button as usual. Press <kbd>M</kbd> to toggle the mic from anywhere.</p>
+        </div>
+        <div>
+          <h3>Shortcuts</h3>
+          <p class="hint">Shortcuts are switched off while you're typing in a text box or using a list.</p>
+          <table class="shortcuts">
+            <caption class="sr-only">Keyboard shortcuts</caption>
+            <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>Space</kbd> / <kbd>M</kbd></td><td>Start or stop the microphone</td></tr>
+              <tr><td><kbd>H</kbd></td><td>Hold or resume the display</td></tr>
+              <tr><td><kbd>R</kbd></td><td>Restart the session</td></tr>
+              <tr><td><kbd>T</kbd></td><td>Turn the reference tone on or off</td></tr>
+              <tr><td><kbd>C</kbd></td><td>Calibrate for room noise (stay quiet for 1.5 s)</td></tr>
+              <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Move the target down or up a semitone</td></tr>
+              <tr><td><kbd>P</kbd></td><td>Play the target note</td></tr>
+              <tr><td><kbd>N</kbd></td><td>Make the note you're singing the target</td></tr>
+              <tr><td><kbd>S</kbd></td><td>Speak the current reading</td></tr>
+              <tr><td><kbd>L</kbd></td><td>Start or stop beat and word cues</td></tr>
+              <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Feedback mode: Ear, Eye and touch, or Ear and eye</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p><span aria-hidden="true">🔒</span> Everything runs in your browser. Audio never leaves your device.</p>
+  </footer>
+
+  <script src="js/yin.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/audio-out.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

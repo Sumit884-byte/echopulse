@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+*.log
+# not part of the app
+video/
+.claude/
+CLAUDE.md
